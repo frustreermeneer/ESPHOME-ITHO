@@ -13,7 +13,7 @@ are needed** - everything is in [`components/itho_fan`](components/itho_fan):
 | `itho_fan.h/.cpp` | Fan state, timer, sensors, remote handling, sending via the `cc1101` component |
 | `__init__.py`, `fan.py` | ESPHome configuration schema |
 
-This component provides **button-based control** with status sensors, designed for use with Home Assistant template fans to replicate the original master branch behavior where OFF state represents Low speed.
+This component provides **button-based control** with status sensors, designed for use with Home Assistant template fans where the OFF state represents Standby.
 
 ## Features
 
@@ -82,7 +82,7 @@ external_components:
 
 ```yaml
 external_components:
-  - source: github://jodur/ESPHOME-ITHO
+  - source: github://frustreermeneer/ESPHOME-ITHO
     components: [itho_fan]
 ```
 
@@ -155,37 +155,59 @@ text_sensor:
 
 ## Home Assistant Integration
 
-Add this to your Home Assistant `configuration.yaml` to create a fan entity where OFF = Low speed (matching the original master branch behavior).
+Add this to your Home Assistant `configuration.yaml` to create a fan entity where OFF = Standby,
+with a speed slider (Low / Medium / High) and presets.
+The same template, with real entity names, is in [`HA_configuration.yaml`](HA_configuration.yaml).
 
 **Note:** Replace `espoverloop` with your ESPHome device name.
 
 ```yaml
 template:
   - fan:
-      name: "Afzuiging badkamer"
-      unique_id: afzuiging_badkamer
+      name: "ITHO Mechanical Ventilation"
+      unique_id: ecofan
       state: >
-        {{ "off" if is_state('sensor.espoverloop_fan_speed', 'Low') else "on" }}
+        {{ "off" if is_state('sensor.espoverloop_fan_speed', 'Standby') else "on" }}
+      percentage: >
+        {% set speedperc = {'Standby': 0, 'Low': 33, 'Medium': 67, 'High': 100} %}
+        {{ speedperc.get(states('sensor.espoverloop_fan_speed'), 0) }}
+      speed_count: 3
       preset_mode: >
         {{ states('sensor.espoverloop_fan_speed') | lower }}
       preset_modes:
+        - "standby"
         - "low"
         - "medium"
         - "high"
       turn_on:
-        # Bij simpel aanzetten → naar medium gaan (meest intuïtief)
-        service: button.press
-        target:
-          entity_id: button.espoverloop_fan_medium
-      turn_off:
-        service: button.press
+        # Bij simpel aanzetten → naar low gaan (meest intuïtief)
+        action: button.press
         target:
           entity_id: button.espoverloop_fan_low
-      set_preset_mode:
-        service: button.press
+      turn_off:
+        action: button.press
+        target:
+          entity_id: button.espoverloop_fan_standby
+      set_percentage:
+        action: button.press
         target:
           entity_id: >
-            {% if preset_mode == "low" %}
+            {% if percentage == 0 %}
+              button.espoverloop_fan_standby
+            {% elif percentage <= 33 %}
+              button.espoverloop_fan_low
+            {% elif percentage <= 67 %}
+              button.espoverloop_fan_medium
+            {% else %}
+              button.espoverloop_fan_high
+            {% endif %}
+      set_preset_mode:
+        action: button.press
+        target:
+          entity_id: >
+            {% if preset_mode == "standby" %}
+              button.espoverloop_fan_standby
+            {% elif preset_mode == "low" %}
               button.espoverloop_fan_low
             {% elif preset_mode == "medium" %}
               button.espoverloop_fan_medium
@@ -219,11 +241,12 @@ The component creates the following entities automatically:
 ### Template Fan Entity
 
 When using the Home Assistant template fan configuration:
-- **OFF state** = Low speed (physical fan still running)
-- **ON state** = Medium or High speed
-- **Speed control**: 2 speeds (Medium at 50%, High at 100%)
-- Turn OFF sets fan to Low speed
-- Turn ON sets fan to High speed
+- **OFF state** = Standby (on most units the fan still runs at its minimum speed)
+- **ON state** = Low, Medium or High speed
+- **Speed control**: 3 speeds (Low at 33%, Medium at 67%, High at 100%); 0% = Standby
+- **Presets**: standby, low, medium, high
+- Turn OFF sets fan to Standby
+- Turn ON sets fan to Low speed
 
 ### Example Automations
 
@@ -233,7 +256,7 @@ service: button.press
 target:
   entity_id: button.fan_medium
 
-# Set fan to low (via template fan OFF)
+# Set fan to standby (via template fan OFF)
 service: fan.turn_off
 target:
   entity_id: fan.afzuiging_badkamer
@@ -243,7 +266,7 @@ service: fan.set_percentage
 target:
   entity_id: fan.afzuiging_badkamer
 data:
-  percentage: 50  # Medium speed
+  percentage: 67  # Medium speed
 ```
 
 ### Standby
@@ -253,9 +276,7 @@ the same command as `IthoStandby` in the ITHO-Lib based ESPHome configurations).
 recognised when it is sent by a remote. On most Itho CVE units standby does not switch the fan
 completely off: it runs at the minimum speed set in the unit's service settings.
 
-To use standby in the template fan above, add `"standby"` to `preset_modes` and a matching
-`button.{device_name}_fan_standby` branch to `set_preset_mode`. If you want OFF to mean standby
-instead of Low, use `is_state(..., 'Standby')` in `state` and press the standby button in `turn_off`.
+The template fan above uses standby for OFF, for 0% and for the "standby" preset.
 
 When using the native `fan` platform of this component, turning the fan off sends standby and
 turning it on from standby sends Low.
@@ -284,7 +305,7 @@ Each remote in `remote_ids` requires:
 
 This implementation uses **button entities** instead of a native ESPHome fan component for the following reasons:
 
-1. **Master Branch Compatibility**: Replicates the original behavior where OFF = Low speed
+1. **Template Fan Control**: OFF = Standby, speeds and presets are mapped to the buttons
 2. **Home Assistant Flexibility**: Template fans provide complete control over UI state vs physical state
 3. **Explicit Control**: Direct button presses are clear and unambiguous
 4. **Simple Integration**: String-based sensor output works seamlessly with template fans
