@@ -142,6 +142,10 @@ void IthoFanHub::process_tx_queue() {
 
 void IthoFanHub::send_command(uint8_t command) {
   switch (command) {
+    case 0:
+      transmit(ITHO_STANDBY, COMMAND_REPEAT, COMMAND_DELAY_MS);
+      set_state(0, 0, device_name_);
+      break;
     case 1:
       transmit(ITHO_LOW, COMMAND_REPEAT, COMMAND_DELAY_MS);
       set_state(1, 0, device_name_);
@@ -211,7 +215,8 @@ void IthoFanHub::publish_sensors() {
   
   if (speed_sensor_ != nullptr) {
     std::string speed_text;
-    if (state_ == 1) speed_text = "Low";
+    if (state_ == 0) speed_text = "Standby";
+    else if (state_ == 1) speed_text = "Low";
     else if (state_ == 2) speed_text = "Medium";
     else if (state_ == 3 || state_ == 13 || state_ == 23 || state_ == 33) speed_text = "High";
     else speed_text = "Unknown";
@@ -272,6 +277,10 @@ void IthoFanHub::on_packet(const std::vector<uint8_t> &packet, float freq_offset
   int timer = 0;
   const char *name;
   switch (cmd) {
+    case ITHO_STANDBY:
+      state = 0;
+      name = "Standby";
+      break;
     case ITHO_LOW:
       state = 1;
       name = "Low";
@@ -347,7 +356,10 @@ void IthoFan::control(const fan::FanCall &call) {
   if (call.get_state().has_value()) {
     this->state = *call.get_state();
     if (!this->state) {
-      // Turn off = set to low
+      // Turn off = standby
+      hub_->send_command(0);
+    } else if (!call.get_speed().has_value() && call.get_preset_mode() == nullptr && hub_->get_state() == 0) {
+      // Turn on from standby without a speed: go to low
       hub_->send_command(1);
     }
   }

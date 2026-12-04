@@ -22,6 +22,7 @@ enum IthoCommand : uint8_t {
   ITHO_TIMER1,
   ITHO_TIMER2,
   ITHO_TIMER3,
+  ITHO_RV_AUTO,  // "auto" button of RFT-RV / CO2 remotes (not standby)
 };
 
 // Size of a radio packet (cc1101 packet_length). The cc1101 adds preamble and

@@ -10,6 +10,9 @@ static const uint8_t CMD_RV_HIGH[] = {49, 224, 4, 0, 0, 200};
 static const uint8_t CMD_MEDIUM[] = {34, 241, 3, 0, 3, 4};
 static const uint8_t CMD_RV_MEDIUM[] = {34, 241, 3, 0, 3, 7};
 static const uint8_t CMD_LOW[] = {34, 241, 3, 0, 2, 4};
+// Standby ("away"): speed byte 1. Same command as ITHO-Lib IthoStandby
+// (ithoMessage2StandByCommandBytes) and ithowifi ithoMessageAwayCommandBytes.
+static const uint8_t CMD_STANDBY[] = {34, 241, 3, 0, 1, 4};
 static const uint8_t CMD_RV_LOW[] = {49, 224, 4, 0, 0, 1};
 static const uint8_t CMD_RV_AUTO[] = {34, 241, 3, 0, 5, 7};
 static const uint8_t CMD_TIMER1[] = {34, 243, 3, 0, 0, 10};  // 10 minutes full speed
@@ -75,8 +78,10 @@ IthoCommand itho_parse_command(const IthoMessage &msg) {
     cmd = ITHO_MEDIUM;
   if (check_command(msg, CMD_LOW) || check_command(msg, CMD_RV_LOW))
     cmd = ITHO_LOW;
-  if (check_command(msg, CMD_RV_AUTO))
+  if (check_command(msg, CMD_STANDBY))
     cmd = ITHO_STANDBY;
+  if (check_command(msg, CMD_RV_AUTO))
+    cmd = ITHO_RV_AUTO;
   if (check_command(msg, CMD_TIMER1))
     cmd = ITHO_TIMER1;
   if (check_command(msg, CMD_TIMER2))
@@ -97,6 +102,8 @@ static const uint8_t *command_bytes(IthoCommand command) {
       return CMD_HIGH;
     case ITHO_MEDIUM:
       return CMD_MEDIUM;
+    case ITHO_STANDBY:
+      return CMD_STANDBY;
     case ITHO_TIMER1:
       return CMD_TIMER1;
     case ITHO_TIMER2:

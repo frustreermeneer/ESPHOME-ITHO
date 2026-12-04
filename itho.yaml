@@ -61,6 +61,13 @@ itho_fan:
 
 button:
   - platform: template
+    name: "Fan Standby"
+    icon: "mdi:fan-off"
+    on_press:
+      - lambda: |-
+          id(itho_hub).send_command(0);
+
+  - platform: template
     name: "Fan Low"
     icon: "mdi:fan-speed-1"
     on_press:

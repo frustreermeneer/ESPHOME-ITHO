@@ -17,7 +17,7 @@ This component provides **button-based control** with status sensors, designed f
 
 ## Features
 
-- **Button Controls**: Direct speed control (Low, Medium, High)
+- **Button Controls**: Direct speed control (Standby, Low, Medium, High)
 - **RF Communication**: Both send and receive commands via CC1101
 - **Status Sensors**: String-based fan speed sensor and numeric speed sensor
 - **Timer Support**: 10, 20, and 30-minute timer commands with countdown
@@ -201,6 +201,7 @@ template:
 The component creates the following entities automatically:
 
 - **Buttons**:
+  - `button.{device_name}_fan_standby`
   - `button.{device_name}_fan_low`
   - `button.{device_name}_fan_medium`
   - `button.{device_name}_fan_high`
@@ -208,8 +209,8 @@ The component creates the following entities automatically:
   - `button.{device_name}_leave_remote` (for unpairing)
 
 - **Sensors**:
-  - `sensor.{device_name}_fan_state` (numeric: 1, 2, 3, 13, 23, 33)
-  - `sensor.{device_name}_fan_speed` (text: "Low", "Medium", "High")
+  - `sensor.{device_name}_fan_state` (numeric: 0 = Standby, 1, 2, 3, 13, 23, 33)
+  - `sensor.{device_name}_fan_speed` (text: "Standby", "Low", "Medium", "High")
   - `sensor.{device_name}_fan_timer_remaining` (countdown timer like "9:45")
   - `sensor.{device_name}_last_control_source` (which remote/device last changed the state)
 
@@ -244,6 +245,20 @@ target:
 data:
   percentage: 50  # Medium speed
 ```
+
+### Standby
+
+The **Fan Standby** button (`send_command(0)`) sends the Itho standby command (also called "away";
+the same command as `IthoStandby` in the ITHO-Lib based ESPHome configurations). Standby is also
+recognised when it is sent by a remote. On most Itho CVE units standby does not switch the fan
+completely off: it runs at the minimum speed set in the unit's service settings.
+
+To use standby in the template fan above, add `"standby"` to `preset_modes` and a matching
+`button.{device_name}_fan_standby` branch to `set_preset_mode`. If you want OFF to mean standby
+instead of Low, use `is_state(..., 'Standby')` in `state` and press the standby button in `turn_off`.
+
+When using the native `fan` platform of this component, turning the fan off sends standby and
+turning it on from standby sends Low.
 
 ## Component Configuration Options
 
